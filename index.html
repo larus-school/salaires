@@ -34,13 +34,14 @@ header img{height:54px;width:auto}
 #gate>div{background:#fff;color:#151515;border-radius:18px;padding:34px 28px;text-align:center;max-width:380px;width:100%;border-top:6px solid var(--rose)}
 #gate img{height:120px}#gate h2{margin:14px 0 6px;font-size:26px}#gate p{color:var(--mut);margin:0 0 20px}
 #gerr{color:var(--rose);font-size:14px;margin-top:12px}
+#gform{display:grid;gap:10px}#gform input{width:100%;text-align:left}
 header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-block:14px}
 header h1{font-size:20px;margin:0;font-weight:600;margin-inline-end:auto}
 nav{display:flex;gap:6px;flex-wrap:wrap}nav button{background:none;border-color:transparent;color:var(--mut)}
 nav button[aria-current=true]{color:var(--ink);border-color:var(--rose)}
 #status{font-size:13px;color:var(--mut);padding:6px 0}
 </style>
-<div id="gate"><div><img class="logo" alt="Larus School"><h2>أجور الأساتذة</h2><p>هذه الصفحة خاصة بإدارة مدرسة لاروس.</p><button class="pri" id="glogin">الدخول بحساب Google</button><div id="gerr"></div></div></div>
+<div id="gate"><div><img class="logo" alt="Larus School"><h2>أجور الأساتذة</h2><p>هذه الصفحة خاصة بإدارة مدرسة لاروس.</p><form id="gform"><input id="gemail" type="email" placeholder="البريد الإلكتروني" autocomplete="username" required dir="ltr"><input id="gpass" type="password" placeholder="كلمة السر" autocomplete="current-password" required dir="ltr"><button class="pri" id="glogin" type="submit">دخول</button></form><div id="gerr"></div></div></div>
 <header><div class="wrap">
 <img class="logo" alt="Larus School"><h1>أجور الأساتذة</h1><span id="who"></span>
 <nav id="nav">
@@ -179,7 +180,7 @@ tr.t{cursor:pointer}tr.t:hover td{background:var(--card)}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getFirestore,doc,collection,onSnapshot,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 const app=initializeApp({apiKey:"AIzaSyAim4-0G-L6J-4zHQTeX-WaXz3BtLvBB9c",authDomain:"larus-salaire.firebaseapp.com",projectId:"larus-salaire",storageBucket:"larus-salaire.firebasestorage.app",messagingSenderId:"412801365936",appId:"1:412801365936:web:c64343d86b0ea711b14875"});
 document.querySelectorAll('img.logo').forEach(i=>i.src=document.querySelector('link[rel=icon]').href);
 const fs=getFirestore(app),auth=getAuth(app);
@@ -427,12 +428,12 @@ function listen(){
   const tm=setTimeout(()=>note('لم تصل البيانات بعد… تحقّق من الاتصال.'),10000);
   const map={teachers:'T',tts:'V',abs:'A'},got={};
   const live=()=>{if(Object.keys(got).length<4)return;clearTimeout(tm);note('');rAll()};
-  const err=e=>{clearTimeout(tm);if(e.code==='permission-denied'){$('gate').style.display='grid';$('gerr').textContent='هذا الحساب غير مسموح له بالدخول. ادخل بحساب الإدارة.';signOut(auth)}else note('خطأ في التحميل: '+e.message)};
+  const err=e=>{clearTimeout(tm);if(e.code==='permission-denied'){$('gate').style.display='grid';$('gerr').textContent='هذا الحساب غير مسموح له بالدخول.';signOut(auth)}else note('خطأ في التحميل: '+e.message)};
   for(const [col,k] of Object.entries(map))subs.push(onSnapshot(collection(fs,col),s=>{if(!s.metadata.fromCache)got[col]=1;const o={};s.docs.forEach(d=>{o[d.id]={id:d.id,...d.data()}});
       if(col!=='tts'||!document.activeElement?.closest('#tgrid'))S[k]=o;live()},err));
   subs.push(onSnapshot(doc(fs,'cfg/main'),s=>{if(!s.metadata.fromCache)got.cfg=1;S.cfg=s.exists()?{holidays:[],...s.data()}:{holidays:[]};live()},err));
 }
-$('glogin').addEventListener('click',()=>{$('gerr').textContent='';signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('gerr').textContent='تعذّر الدخول: '+e.code})});
+$('gform').addEventListener('submit',e=>{e.preventDefault();$('gerr').textContent='';$('glogin').disabled=true;signInWithEmailAndPassword(auth,$('gemail').value.trim(),$('gpass').value).then(()=>{$('gpass').value=''}).catch(er=>{$('gerr').textContent=/invalid|wrong|not-found|user-disabled/.test(er.code)?'البريد أو كلمة السر غير صحيحة':er.code==='auth/too-many-requests'?'محاولات كثيرة، أعد المحاولة بعد قليل':'تعذّر الدخول: '+er.code}).finally(()=>{$('glogin').disabled=false})});
 onAuthStateChanged(auth,u=>{
   subs.forEach(f=>f());subs=[];
   if(!u){$('gate').style.display='grid';$('who').textContent='';db=null;return}
